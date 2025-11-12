@@ -2,20 +2,33 @@ name: 🤖 CRON Jobs Automáticos - Trampo Fácil
 
 on:
   schedule:
-    # Campanhas Automáticas: Todo dia às 9h (UTC = 6h BRT)
-    - cron: '0 12 * * *'  # 12h UTC = 9h BRT (Brasília)
+    # Campanhas Automáticas: Todo dia às 9h (Brasília = 12h UTC)
+    - cron: '0 12 * * *'
     
-    # Lembretes de Liberação: Todo dia às 10h (UTC = 7h BRT)
-    - cron: '0 13 * * *'  # 13h UTC = 10h BRT (Brasília)
+    # Lembretes de Liberação: Todo dia às 10h (Brasília = 13h UTC)
+    - cron: '0 13 * * *'
   
   # Permite executar manualmente pelo GitHub
   workflow_dispatch:
+    inputs:
+      job:
+        description: 'Qual job executar?'
+        required: false
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - campanhas
+          - lembretes
 
 jobs:
   campanhas-automaticas:
     name: 📢 Executar Campanhas Automáticas
     runs-on: ubuntu-latest
-    if: github.event.schedule == '0 12 * * *' || github.event_name == 'workflow_dispatch'
+    if: |
+      github.event.schedule == '0 12 * * *' || 
+      github.event_name == 'workflow_dispatch' && 
+      (github.event.inputs.job == 'all' || github.event.inputs.job == 'campanhas')
     
     steps:
       - name: 🚀 Executar Campanhas
@@ -24,7 +37,8 @@ jobs:
           echo "⏰ Horário: $(date)"
           
           response=$(curl -X POST \
-            https://app-8659deca-1867-41e2-bd94-766e54ff9b08.base44.app/executarCampanhasAutomaticas \
+            https://app-8659deca-1867-41e2-bd94-766e54ff9b08.base44.app/api/functions/executarCampanhasAutomaticas \
+            -H "Content-Type: application/json" \
             -w "\n%{http_code}" \
             -s)
           
@@ -44,7 +58,10 @@ jobs:
   lembretes-liberacao:
     name: ⏰ Verificar Lembretes de Liberação
     runs-on: ubuntu-latest
-    if: github.event.schedule == '0 13 * * *' || github.event_name == 'workflow_dispatch'
+    if: |
+      github.event.schedule == '0 13 * * *' || 
+      github.event_name == 'workflow_dispatch' && 
+      (github.event.inputs.job == 'all' || github.event.inputs.job == 'lembretes')
     
     steps:
       - name: 🔔 Executar Lembretes
@@ -53,7 +70,8 @@ jobs:
           echo "⏰ Horário: $(date)"
           
           response=$(curl -X POST \
-            https://app-8659deca-1867-41e2-bd94-766e54ff9b08.base44.app/verificarLiberacaoPagamento \
+            https://app-8659deca-1867-41e2-bd94-766e54ff9b08.base44.app/api/functions/verificarLiberacaoPagamento \
+            -H "Content-Type: application/json" \
             -w "\n%{http_code}" \
             -s)
           
@@ -69,25 +87,3 @@ jobs:
             echo "❌ Erro ao verificar lembretes!"
             exit 1
           fi
-
-  # Job combinado para execução manual (testa ambos)
-  executar-todos:
-    name: 🎯 Executar Todos os Jobs (Manual)
-    runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch'
-    
-    steps:
-      - name: 📢 Campanhas Automáticas
-        run: |
-          echo "🚀 Executando Campanhas Automáticas..."
-          curl -X POST https://app-8659deca-1867-41e2-bd94-766e54ff9b08.base44.app/executarCampanhasAutomaticas
-          
-      - name: ⏰ Lembretes de Liberação
-        run: |
-          echo "🚀 Executando Lembretes de Liberação..."
-          curl -X POST https://app-8659deca-1867-41e2-bd94-766e54ff9b08.base44.app/verificarLiberacaoPagamento
-          
-      - name: ✅ Concluído
-        run: |
-          echo "✅ Todos os jobs executados!"
-          echo "📊 Verifique os logs acima para detalhes"
