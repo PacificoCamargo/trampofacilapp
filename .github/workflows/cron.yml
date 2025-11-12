@@ -1,0 +1,93 @@
+name: 🤖 CRON Jobs Automáticos - Trampo Fácil
+
+on:
+  schedule:
+    # Campanhas Automáticas: Todo dia às 9h (UTC = 6h BRT)
+    - cron: '0 12 * * *'  # 12h UTC = 9h BRT (Brasília)
+    
+    # Lembretes de Liberação: Todo dia às 10h (UTC = 7h BRT)
+    - cron: '0 13 * * *'  # 13h UTC = 10h BRT (Brasília)
+  
+  # Permite executar manualmente pelo GitHub
+  workflow_dispatch:
+
+jobs:
+  campanhas-automaticas:
+    name: 📢 Executar Campanhas Automáticas
+    runs-on: ubuntu-latest
+    if: github.event.schedule == '0 12 * * *' || github.event_name == 'workflow_dispatch'
+    
+    steps:
+      - name: 🚀 Executar Campanhas
+        run: |
+          echo "📢 Iniciando execução de campanhas automáticas..."
+          echo "⏰ Horário: $(date)"
+          
+          response=$(curl -X POST \
+            https://app-8659deca-1867-41e2-bd94-766e54ff9b08.base44.app/executarCampanhasAutomaticas \
+            -w "\n%{http_code}" \
+            -s)
+          
+          http_code=$(echo "$response" | tail -n1)
+          body=$(echo "$response" | head -n-1)
+          
+          echo "📊 Status HTTP: $http_code"
+          echo "📋 Resposta: $body"
+          
+          if [ "$http_code" -eq 200 ]; then
+            echo "✅ Campanhas executadas com sucesso!"
+          else
+            echo "❌ Erro ao executar campanhas!"
+            exit 1
+          fi
+
+  lembretes-liberacao:
+    name: ⏰ Verificar Lembretes de Liberação
+    runs-on: ubuntu-latest
+    if: github.event.schedule == '0 13 * * *' || github.event_name == 'workflow_dispatch'
+    
+    steps:
+      - name: 🔔 Executar Lembretes
+        run: |
+          echo "⏰ Iniciando verificação de lembretes..."
+          echo "⏰ Horário: $(date)"
+          
+          response=$(curl -X POST \
+            https://app-8659deca-1867-41e2-bd94-766e54ff9b08.base44.app/verificarLiberacaoPagamento \
+            -w "\n%{http_code}" \
+            -s)
+          
+          http_code=$(echo "$response" | tail -n1)
+          body=$(echo "$response" | head -n-1)
+          
+          echo "📊 Status HTTP: $http_code"
+          echo "📋 Resposta: $body"
+          
+          if [ "$http_code" -eq 200 ]; then
+            echo "✅ Lembretes verificados com sucesso!"
+          else
+            echo "❌ Erro ao verificar lembretes!"
+            exit 1
+          fi
+
+  # Job combinado para execução manual (testa ambos)
+  executar-todos:
+    name: 🎯 Executar Todos os Jobs (Manual)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
+    
+    steps:
+      - name: 📢 Campanhas Automáticas
+        run: |
+          echo "🚀 Executando Campanhas Automáticas..."
+          curl -X POST https://app-8659deca-1867-41e2-bd94-766e54ff9b08.base44.app/executarCampanhasAutomaticas
+          
+      - name: ⏰ Lembretes de Liberação
+        run: |
+          echo "🚀 Executando Lembretes de Liberação..."
+          curl -X POST https://app-8659deca-1867-41e2-bd94-766e54ff9b08.base44.app/verificarLiberacaoPagamento
+          
+      - name: ✅ Concluído
+        run: |
+          echo "✅ Todos os jobs executados!"
+          echo "📊 Verifique os logs acima para detalhes"
